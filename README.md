@@ -73,6 +73,82 @@ Estimated appearances and minutes feed explainable appearance, goal, assist,
 clean-sheet, save, defensive-contribution, bonus and deduction components.
 Opponent scoring/conceding rates and venue adjust fixture estimates.
 
+#### Expected-points calculation (`experimental-points-v1`)
+
+| Stage | Calculation / inputs |
+| --- | --- |
+| History | Finished fixtures in completed, data-checked GWs; last five completed GWs: weight 2; older GWs: weight 1; zero-minute records retained |
+| Appearance / 60+ likelihood | `(weighted qualifying appearances + 2 × positional prior) / (weighted fixture count + 2)`; separate probabilities for playing and reaching 60 minutes; no-history probability: 0 |
+| Component rates | `(weighted component total + 360 × positional rate) / (weighted observed minutes + 360)`; positional priors: same-position players with season minutes >60; goals/assists use xG/xA, not actual goals/assists |
+| Availability | First-GW multiplier: FPL next-round percentage, otherwise 0 for injured/suspended/unavailable and 1 otherwise; later GWs: 1 before request-specific safeguards |
+| Expected minutes | `m = Q × L + (P − Q) × S`; `P` = availability-adjusted play probability; `Q` = adjusted 60+ probability; `L/S` = weighted conditional long/short minutes, default 90/20 |
+| Team strengths | Scoring/conceding rates smoothed with five league-average prior matches; all completed, data-checked matches; no extra recent weighting |
+| Fixture adjustments | `A`: opponent conceding rate × venue adjustment, relative to league rates, bounded 0.5–1.5; `λ`: expected opponent goals per 90 from opponent attack, own defence and venue; no FDR-to-probability conversion |
+| Fixture total | Appearance + goals + assists + clean sheets + saves + penalty saves + defensive contributions + bonus − deductions |
+| GW total | Sum assigned fixture totals; double GW: sum both; blank: 0; unassigned fixtures: excluded and flagged |
+
+| Scoring component | Goalkeeper | Defender | Midfielder | Forward |
+| --- | --- | --- | --- | --- |
+| Appearance | `P + Q` | `P + Q` | `P + Q` | `P + Q` |
+| Goals | `m × xG/min × A × 10` | `m × xG/min × A × 6` | `m × xG/min × A × 5` | `m × xG/min × A × 4` |
+| Assists | `m × xA/min × A × 3` | Same | Same | Same |
+| Clean sheets | `Q × exp(−λL/90) × 4` | Same | `Q × exp(−λL/90)` | 0 |
+| Saves / penalty saves | `m × smoothed save-point/min + m × penalty-save-point/min`; observed awards: floor(saves/3), 5 per penalty save | 0 | 0 | 0 |
+| Defensive contributions | 0 | Observed award: 2 points at ≥10 CBIT | Observed award: 2 points at ≥12 CBIRT | Same as MID |
+| Contribution projection | 0 | `min(2P, m × smoothed contribution-point/min)` | Same | Same |
+| Bonus | `min(3P, m × smoothed bonus-point/min)` | Same | Same | Same |
+| Cards / other deductions | `m × smoothed deduction-point/min`; observed penalties: yellow 1, red 3, own goal 2, missed penalty 2 | Same | Same | Same |
+| Conceded-goal deduction | `Q × g(λL/90) + (P−Q) × g(λS/90)`; `g(x) = x/2 − (1−exp(−2x))/4` | Same | 0 | 0 |
+
+| Term / distinction | Meaning |
+| --- | --- |
+| CBIT / CBIRT | Clearances, blocks, interceptions, tackles / same actions plus recoveries |
+| Recent PPG vs projected points | Actual recent outcomes / smoothed component expectations; no direct extrapolation of PPG |
+| Fixture-to-fixture variation | Opponent/venue change attacking returns, clean sheets and conceded-goal deductions; fixed underlying player rates within a publication |
+
+#### Worked examples — hypothetical inputs, one fixture per GW
+
+| Shared input | Value / calculation |
+| --- | --- |
+| Forecast assumptions | Ordinary forecasts; no minutes overrides; not current player recommendations |
+| Adjusted probabilities | `P = 0.95`, `Q = 0.90`; availability multiplier 1 |
+| Conditional minutes | `L = 90`, `S = 20` |
+| Expected minutes | `m = 0.90 × 90 + (0.95−0.90) × 20 = 82` |
+| Fixture factors | `A = 1`, `λ = 1`; conditional clean-sheet probability `exp(−1) = 0.367879` |
+| Rate units below | Smoothed rates per 90; per-minute rate = per-90 rate / 90; awarded-point rates, not raw saves/actions/BPS |
+
+| Smoothed input per 90 | Goalkeeper | Defender | Midfielder | Forward |
+| --- | ---: | ---: | ---: | ---: |
+| xG | 0 | 0.15 | 0.30 | 0.45 |
+| xA | 0.01 | 0.05 | 0.20 | 0.10 |
+| Save points | 0.70 | 0 | 0 | 0 |
+| Penalty-save points | 0.05 | 0 | 0 | 0 |
+| Defensive-contribution points | 0 | 0.80 | 0.40 | 0.20 |
+| Bonus points | 0.20 | 0.40 | 0.60 | 0.50 |
+| Cards / other deduction points | 0.10 | 0.10 | 0.10 | 0.10 |
+
+| Worked component | Goalkeeper | Defender | Midfielder | Forward |
+| --- | ---: | ---: | ---: | ---: |
+| Appearance: `0.95 + 0.90` | 1.850 | 1.850 | 1.850 | 1.850 |
+| Goals: `82/90 × xG × goal value` | 0.000 | 0.820 | 1.367 | 1.640 |
+| Assists: `82/90 × xA × 3` | 0.027 | 0.137 | 0.547 | 0.273 |
+| Clean sheets: `0.90 × exp(−1) × CS value` | 1.324 | 1.324 | 0.331 | 0.000 |
+| Saves: `82/90 × save-point rate` | 0.638 | 0.000 | 0.000 | 0.000 |
+| Penalty saves: `82/90 × penalty-save-point rate` | 0.046 | 0.000 | 0.000 | 0.000 |
+| Contributions: `min(1.90, 82/90 × contribution-point rate)` | 0.000 | 0.729 | 0.364 | 0.182 |
+| Bonus: `min(2.85, 82/90 × bonus-point rate)` | 0.182 | 0.364 | 0.547 | 0.456 |
+| Cards / other: `−82/90 × 0.10` | −0.091 | −0.091 | −0.091 | −0.091 |
+| Conceded goals: `−[0.90g(1) + 0.05g(20/90)]` | −0.257 | −0.257 | 0.000 | 0.000 |
+| **Total expected points** | **3.720** | **4.877** | **4.914** | **4.310** |
+
+| Note | Treatment |
+| --- | --- |
+| Precision | Totals calculated before rounding displayed components |
+| Minutes overrides | Deterministic minutes per fixture; `P = 1` if minutes >0, `Q = 1` if minutes ≥60; components recalculated |
+| Unavailable owned players | Zero minutes in unresolved weeks; explicit overrides take precedence; new unavailable purchases require overrides for every assigned week |
+| Interpretation | Experimental, uncalibrated individual expectations; no captain doubling, autosubs or vice-captain fallback included |
+| Detailed mathematics / evaluation | [Projection methodology](docs/POINTS_PLANNER.md) |
+
 The horizon is the next five actionable **gameweek deadlines**, with fewer near
 season end. Double fixtures are summed; assigned blanks score zero; unassigned
 fixtures are flagged and excluded. A passed first deadline blocks planning until
