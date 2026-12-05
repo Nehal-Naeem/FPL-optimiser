@@ -160,3 +160,16 @@ especially with concurrent requests. After promotion, 100% of traffic routes to
 `fpl-web-00008-dew`; `allUsers` invoker access is unchanged; a public ideal
 request returned `OPTIMAL` with tie-breaks complete in 3.8 s. Revision
 `fpl-web-00006-rov` remains available for rollback.
+
+
+## 2026-12-05 web update: tab order
+
+Frontend-only change from commit `06b20e7` (Your squad, Squad optimizer, Player
+replacements). Image `fpl-web:points-v2-06b20e7`; build
+`646d811c-36e2-4b2f-bb51-80a42e23d5d9`; revision `fpl-web-00010-xaf`, from the
+clean, pushed commit. Staged with no traffic under tag `order-06b20e7`: health,
+`/api/players`, team import and replacements returned 200; ideal and two-transfer
+optimizations were `OPTIMAL` with tie-breaks complete in about 3.7 s; the served
+bundle had the new tab order. After promotion, 100% of traffic routes to
+`fpl-web-00010-xaf`, `allUsers` invoker access is unchanged, and the public bundle
+shows the new order. Revision `fpl-web-00008-dew` remains available for rollback.
