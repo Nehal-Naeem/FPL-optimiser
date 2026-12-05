@@ -194,7 +194,7 @@ function App() {
     <aside className="sidebar">
       <a className="brand" href="/" aria-label="Touchline home"><span className="brand-mark">t<span>.</span></span><span>touchline<small>FPL SQUAD LAB</small></span></a>
       <div className="nav-label">WORKSPACE</div>
-      <nav aria-label="Workspace">{([['squad', '◫', 'Your squad'], ['value', '↔', 'Player replacements'], ['optimizer', '◎', 'Squad optimizer']] as const).map(([id, icon, title]) =>
+      <nav aria-label="Workspace">{([['squad', '◫', 'Your squad'], ['optimizer', '◎', 'Squad optimizer'], ['value', '↔', 'Player replacements']] as const).map(([id, icon, title]) =>
         <button key={id} className={`nav-item ${tab === id ? 'active' : ''}`} onClick={() => setTab(id)}><span aria-hidden="true">{icon}</span>{title}{tab === id && <i />}</button>)}</nav>
       
       <div className="data-status"><span className={`status-dot ${catalog?.stale || !catalog ? 'warning' : ''}`} /><div>{catalog ? catalog.stale ? 'Data needs a refresh' : 'Connected to BigQuery' : 'Connecting to data'}<small>{catalog ? `Projections · ${date(catalog.projections_updated_at)}` : 'Player evaluation pipeline'}</small></div></div>
@@ -227,7 +227,7 @@ function App() {
           <div><span>PLANNING HORIZON</span><strong className="green-text">{catalog?.projection_gameweeks?.length ?? 0} GWs<small>XI + captain points drive recommendations</small></strong></div>
         </section>
 
-        <div className="content-tabs" role="tablist" aria-label="Squad tools">{([['squad', 'Your squad'], ['value', 'Player replacements'], ['optimizer', 'Squad optimizer']] as const).map(([id, title]) =>
+        <div className="content-tabs" role="tablist" aria-label="Squad tools">{([['squad', 'Your squad'], ['optimizer', 'Squad optimizer'], ['value', 'Player replacements']] as const).map(([id, title]) =>
           <button key={id} role="tab" id={`tab-${id}`} aria-controls={`panel-${id}`} aria-selected={tab === id} className={tab === id ? 'selected' : ''} onClick={() => setTab(id)}>{title}{id === 'squad' && <span>{squad.length || '15'}</span>}</button>)}</div>
 
         <section role="tabpanel" aria-labelledby={`tab-${tab}`} id={`panel-${tab}`}>

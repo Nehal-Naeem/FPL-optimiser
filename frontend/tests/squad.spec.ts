@@ -492,3 +492,10 @@ test('weekly lineup shows the starting XI on a pitch in its formation with a ben
   await pitch.locator('.player-name').first().click();
   await expect(page.getByRole('dialog')).toContainText('Experimental points');
 });
+
+test('workspace tools are ordered squad, optimizer, then replacements', async ({ page }) => {
+  await page.goto('/');
+  const order = ['Your squad', 'Squad optimizer', 'Player replacements'];
+  await expect(page.getByRole('tablist', { name: 'Squad tools' }).getByRole('tab')).toHaveText([/^Your squad/, order[1], order[2]]);
+  await expect(page.getByRole('navigation', { name: 'Workspace' }).getByRole('button')).toHaveText(order.map(name => new RegExp(name)));
+});
