@@ -270,9 +270,8 @@ function App() {
           {tab === 'optimizer' && <>
             <div className="section-heading"><div><h2>Squad optimizer</h2><p className="subtle">Choose a squad objective within budget, position, and club limits.</p></div><span className="pill">15 PLAYERS · MAX 3 PER CLUB</span></div>
             <details className="xp-explainer" open={explainerOpen}>
-              <summary onClick={e => { e.preventDefault(); const open = !explainerOpen; setExplainerOpen(open); rememberExplainer(open); }}>How this works</summary>
+              <summary onClick={e => { e.preventDefault(); const open = !explainerOpen; setExplainerOpen(open); rememberExplainer(open); }} id="xp-explainer-title">How this works</summary>
               <section aria-labelledby="xp-explainer-title">
-              <h3 id="xp-explainer-title">How expected points are worked out</h3>
               <p>Every player gets a points estimate for each of the next five gameweeks. Here is what goes into it:</p>
               <ol>
                 <li><strong>Past matches</strong>This season's games, with the most recent five gameweeks counting double. Players with only a few games are blended with a typical player in the same position, so one lucky match doesn't skew them.</li>

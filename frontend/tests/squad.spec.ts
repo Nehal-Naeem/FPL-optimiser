@@ -503,9 +503,10 @@ test('workspace tools are ordered squad, optimizer, then replacements', async ({
 test('optimizer explains expected points in plain language above the controls', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('tab', { name: 'Squad optimizer' }).click();
-  const explainer = page.getByRole('region', { name: 'How expected points are worked out' });
+  const explainer = page.getByRole('region', { name: 'How this works' });
   await expect(explainer).toBeVisible();
   await expect(explainer.getByRole('listitem')).toHaveCount(4);
+  await expect(explainer).not.toContainText('How expected points are worked out');
   for (const idea of ['recent', 'injury', 'chances', 'opponent', 'captain', 'estimates']) {
     await expect(explainer).toContainText(new RegExp(idea, 'i'));
   }
@@ -523,17 +524,17 @@ test('the expected points explainer collapses under "How this works" and remembe
   await page.getByRole('tab', { name: 'Squad optimizer' }).click();
   const toggle = page.locator('.xp-explainer > summary');
   await expect(toggle).toHaveText(/How this works/);
-  const explainer = page.getByRole('region', { name: 'How expected points are worked out' });
+  const explainer = page.getByRole('region', { name: 'How this works' });
   await expect(explainer).toBeVisible();
   await toggle.click();
   await expect(explainer).toBeHidden();
   await page.reload();
   await page.getByRole('tab', { name: 'Squad optimizer' }).click();
   await expect(page.locator('.xp-explainer > summary')).toBeVisible();
-  await expect(page.getByRole('region', { name: 'How expected points are worked out' })).toBeHidden();
+  await expect(page.getByRole('region', { name: 'How this works' })).toBeHidden();
   await page.locator('.xp-explainer > summary').press('Enter');
-  await expect(page.getByRole('region', { name: 'How expected points are worked out' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'How this works' })).toBeVisible();
   await page.reload();
   await page.getByRole('tab', { name: 'Squad optimizer' }).click();
-  await expect(page.getByRole('region', { name: 'How expected points are worked out' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'How this works' })).toBeVisible();
 });

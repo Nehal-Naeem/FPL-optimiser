@@ -112,8 +112,7 @@
 .xp-explainer > summary::after { content: 'Show'; margin-left: auto; font-size: 10px; font-weight: 400; color: #7d8c72; text-decoration: underline; text-underline-offset: 3px; }
 .xp-explainer[open] > summary::after { content: 'Hide'; }
 .xp-explainer > section { padding: 0 20px 18px; }
-.xp-explainer h3 { font-size: 13px; font-weight: 650; letter-spacing: -.2px; color: var(--green); }
-.xp-explainer section > p { font-size: 11px; line-height: 1.7; margin: 6px 0 0; color: #74846a; }
+.xp-explainer section > p { font-size: 11px; line-height: 1.7; margin: 0; color: #74846a; }
 .xp-explainer ol { list-style: none; counter-reset: xp; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin: 14px 0 0; padding: 0; }
 .xp-explainer li { counter-increment: xp; font-size: 10.5px; line-height: 1.65; color: #74846a; min-width: 0; }
 .xp-explainer li strong { display: flex; align-items: center; gap: 7px; margin-bottom: 4px; font-size: 11px; font-weight: 600; color: #3f5f35; }
