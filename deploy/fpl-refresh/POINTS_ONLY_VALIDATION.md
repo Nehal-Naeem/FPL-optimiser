@@ -112,3 +112,24 @@ public API smoke passed again against publication
 with replacement analysis about 6.75 seconds (under the 10-second acceptance target).
 The ideal result remained correctly labelled `FEASIBLE`. No local preview or API
 servers remained listening on ports 8000, 8002 or 5174 after validation.
+
+
+## 2026-12-05 web update: team ID input
+
+Frontend-only change from commit `ac80827`: the team ID field is a numeric text
+input without browser increment/decrement controls. Image
+`fpl-web:points-v2-674b34f`; build `53544c7e-91b6-4313-86ea-6d0a9ee418bf`;
+revision `fpl-web-00006-rov`. The build context came from clean, pushed commit
+`674b34f` (the `main.py` change in that commit is outside the allowlisted
+context). Desktop/mobile Playwright squad tests passed locally (29 passed,
+1 skipped).
+
+The candidate was staged with no traffic under tag `teamid-674b34f`. Health,
+`/api/players`, a public team import, replacements and ideal optimisation
+(`FEASIBLE`) returned 200, and the served bundle contained the new input. A
+one-transfer optimisation for team 1 returned `UNKNOWN` ("No legal projected
+squad found") after the ten-second budget on both the previous revision
+`fpl-web-00004-wej` and the candidate, so it was treated as pre-existing rather
+than a regression. After promotion, 100% of traffic routes to
+`fpl-web-00006-rov`; `allUsers` invoker access is unchanged and the previous
+revision remains reachable under tag `points-v2` for rollback.
