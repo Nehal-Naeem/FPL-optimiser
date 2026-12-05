@@ -5,7 +5,7 @@ import type { Alternative, Catalog, Imported, MinutesOverride, Pick, Player, Rep
 import './styles.css';
 import { FixtureStrip } from './FixtureStrip';
 import { PlayerDetails, PlayerDetailsProvider } from './PlayerDetails';
-import { FiveWeekPlan, MinutesAssumptions } from './FiveWeekPlan';
+import { MinutesAssumptions, PlanSummary, RotationTable, WeeklyLineup } from './FiveWeekPlan';
 
 const positions = ['', 'Goalkeepers', 'Defenders', 'Midfielders', 'Forwards'];
 const shorts = ['', 'GK', 'DEF', 'MID', 'FWD'];
@@ -23,6 +23,24 @@ function SearchLoading({ title, detail }: { title: string; detail: string }) {
     <strong>{title}…</strong><p>{detail}</p>
     <div className="search-loading-bars" aria-hidden="true"><span /><span /><span /></div>
   </div>;
+}
+
+const RESULT_VIEWS = [['lineup', 'Weekly lineup'], ['rotation', 'Five-week rotation'], ['squad', 'Squad & budget']] as const;
+type ResultView = typeof RESULT_VIEWS[number][0];
+
+function ResultTabs({ view, onChange }: { view: ResultView; onChange: (view: ResultView) => void }) {
+  function onKeyDown(e: React.KeyboardEvent<HTMLButtonElement>) {
+    const index = RESULT_VIEWS.findIndex(([id]) => id === view);
+    const next = e.key === 'ArrowRight' ? index + 1 : e.key === 'ArrowLeft' ? index - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? RESULT_VIEWS.length - 1 : undefined;
+    if (next === undefined) return;
+    e.preventDefault();
+    const [id] = RESULT_VIEWS[(next + RESULT_VIEWS.length) % RESULT_VIEWS.length];
+    onChange(id);
+    document.getElementById(`result-tab-${id}`)?.focus();
+  }
+  return <div className="content-tabs result-tabs" role="tablist" aria-label="Optimizer result views">{RESULT_VIEWS.map(([id, title]) =>
+    <button key={id} type="button" role="tab" id={`result-tab-${id}`} aria-controls={`result-panel-${id}`} aria-selected={view === id}
+      tabIndex={view === id ? 0 : -1} className={view === id ? 'selected' : ''} onClick={() => onChange(id)} onKeyDown={onKeyDown}>{title}</button>)}</div>;
 }
 
 function Shirt({ position, muted = false }: { position: number; muted?: boolean }) {
@@ -91,6 +109,8 @@ function App() {
   const [bank, setBank] = useState(0);
   const [teamId, setTeamId] = useState('');
   const [tab, setTab] = useState<'squad' | 'value' | 'optimizer'>('squad');
+  const [resultView, setResultView] = useState<ResultView>('lineup');
+  const [planWeek, setPlanWeek] = useState<number>();
   const [mode, setMode] = useState<'ideal' | 'transfers'>('transfers');
   const [minutesOverrides, setMinutesOverrides] = useState<MinutesOverride[]>([]);
   const [budget, setBudget] = useState(1000);
@@ -148,7 +168,7 @@ function App() {
 
   async function runOptimizer(e: React.FormEvent) {
     e.preventDefault(); setError(''); setResult(undefined); setBusy(SEARCH_OPTIMIZER);
-    try { setResult(await api<Result>('/optimize', { ...payload(), mode, budget, max_transfers: cap, minutes_overrides: minutesOverrides })); }
+    try { setResultView('lineup'); setPlanWeek(undefined); setResult(await api<Result>('/optimize', { ...payload(), mode, budget, max_transfers: cap, minutes_overrides: minutesOverrides })); }
     catch (e) { setError((e as Error).message); }
     finally { setBusy(''); }
   }
@@ -264,18 +284,29 @@ function App() {
               <div className="rules"><span>✓ Position quotas</span><span>✓ Up to 3 per club</span><span>✓ No duplicate players</span><span>✓ Within budget</span></div>
             </form><div className="optimizer-output" aria-live="polite">
               {busy === SEARCH_OPTIMIZER ? <SearchLoading title={SEARCH_OPTIMIZER} detail="Searching legal 15-player squads and weekly lineups within your budget. This can take up to about ten seconds." /> : !result ? <div className="optimizer-empty"><h3>No optimization result</h3><p>Set a budget or transfer limit, then select Optimize squad.</p><span className="fine-print">Experimental points guide weekly XIs and captaincy.</span></div> : result.players.length === 0 ? <div className="empty-panel"><h3>{result.status === 'INFEASIBLE' ? 'No feasible squad' : 'No result yet'}</h3><p>{result.message}</p></div> : <>
-                <div className="result-header"><span className="eyebrow">{result.status === 'OPTIMAL' ? 'OPTIMAL SQUAD FOUND' : 'FEASIBLE SQUAD · OPTIMALITY NOT PROVEN'}</span><h3>{result.projected_points?.toFixed(1)} <small>projected XI + captain points</small></h3></div>
-                <FiveWeekPlan result={result} />
-                <div className="result-stats"><span>Remaining <b>{money(result.remaining_budget)}</b></span><span>Purchases <b>{money(result.purchase_cost)}</b></span>{mode === 'transfers' && <><span>Sales <b>{money(result.sale_proceeds)}</b></span><span>Transfers <b>{result.transfers}</b></span></>}</div>
-                {result.diagnostics && <section className="squad-diagnostics" aria-label="Squad diagnostics">
-                  <p className="fine-print">Optimality applies to the projected XI and captain objective. {result.diagnostics.methodology}</p>
-                  <dl className="budget-allocation">{result.diagnostics.budget_by_position.map(row => <div key={row.position}><dt>{shorts[row.position]}</dt><dd>{money(row.market_value)}</dd></div>)}</dl>
-                  <p className="fine-print">Club selections: {result.diagnostics.club_counts.map(row => `${result.players.find(p => p.team_id === row.team_id)?.club ?? row.team_id} ${row.players}`).join(' · ')}</p>
-                  {result.diagnostics.warnings.map((warning, i) => <p className="diagnostic-note" key={`${warning.code}-${i}`}>{warning.message}</p>)}
-                </section>}
-                {result.estimated_selling_prices && <p className="fine-print">Budget uses estimated selling prices. Confirm these in FPL before making transfers.</p>}
-                {mode === 'transfers' && <div className="transfer-summary"><p><strong>OUT</strong> {result.outgoing.map(p => p.name).join(', ') || 'None'}</p><p><strong>IN</strong> {result.incoming.map(p => p.name).join(', ') || 'None'}</p></div>}
-                {result.players.map(p => <div className="result-player-entry" key={p.id}><div className="result-player"><span className="position-badge">{shorts[p.position]}</span><div><PlayerDetails player={p} /><small>{p.club} <Availability player={p} /></small></div><span>{money(p.price)}</span><b>{projected(p)} xP</b></div><FixtureStrip player={p} /></div>)}
+                <div className="result-summary">
+                  <div className="result-header"><span className="eyebrow">{result.status === 'OPTIMAL' ? 'OPTIMAL SQUAD FOUND' : 'FEASIBLE SQUAD · OPTIMALITY NOT PROVEN'}</span><h3>{result.projected_points?.toFixed(1)} <small>projected XI + captain points</small></h3></div>
+                  <PlanSummary result={result} />
+                  {mode === 'transfers' && <div className="transfer-summary"><p><strong>OUT</strong> {result.outgoing.map(p => p.name).join(', ') || 'None'}</p><p><strong>IN</strong> {result.incoming.map(p => p.name).join(', ') || 'None'}</p></div>}
+                </div>
+                <ResultTabs view={resultView} onChange={setResultView} />
+                <div className="result-panel" role="tabpanel" id="result-panel-lineup" aria-labelledby="result-tab-lineup" hidden={resultView !== 'lineup'}>
+                  <WeeklyLineup result={result} active={planWeek} onSelect={setPlanWeek} />
+                </div>
+                <div className="result-panel" role="tabpanel" id="result-panel-rotation" aria-labelledby="result-tab-rotation" hidden={resultView !== 'rotation'}>
+                  <RotationTable result={result} />
+                </div>
+                <div className="result-panel" role="tabpanel" id="result-panel-squad" aria-labelledby="result-tab-squad" hidden={resultView !== 'squad'}>
+                  <div className="result-stats"><span>Remaining <b>{money(result.remaining_budget)}</b></span><span>Purchases <b>{money(result.purchase_cost)}</b></span>{mode === 'transfers' && <><span>Sales <b>{money(result.sale_proceeds)}</b></span><span>Transfers <b>{result.transfers}</b></span></>}</div>
+                  {result.estimated_selling_prices && <p className="fine-print">Budget uses estimated selling prices. Confirm these in FPL before making transfers.</p>}
+                  {result.diagnostics && <section className="squad-diagnostics" aria-label="Squad diagnostics">
+                    <p className="fine-print">Optimality applies to the projected XI and captain objective. {result.diagnostics.methodology}</p>
+                    <dl className="budget-allocation">{result.diagnostics.budget_by_position.map(row => <div key={row.position}><dt>{shorts[row.position]}</dt><dd>{money(row.market_value)}</dd></div>)}</dl>
+                    <p className="fine-print">Club selections: {result.diagnostics.club_counts.map(row => `${result.players.find(p => p.team_id === row.team_id)?.club ?? row.team_id} ${row.players}`).join(' · ')}</p>
+                    {result.diagnostics.warnings.map((warning, i) => <p className="diagnostic-note" key={`${warning.code}-${i}`}>{warning.message}</p>)}
+                  </section>}
+                  {result.players.map(p => <div className="result-player-entry" key={p.id}><div className="result-player"><span className="position-badge">{shorts[p.position]}</span><div><PlayerDetails player={p} /><small>{p.club} <Availability player={p} /></small></div><span>{money(p.price)}</span><b>{projected(p)} xP</b></div><FixtureStrip player={p} /></div>)}
+                </div>
                 <p className="fine-print">Projections: {date(result.projections_updated_at)}{result.source_gameweek ? ` · Imported GW ${result.source_gameweek}` : ''}. Suggestions do not make transfers in FPL.</p>
               </>}
             </div></div>

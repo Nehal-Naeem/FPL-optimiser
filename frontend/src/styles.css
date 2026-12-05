@@ -69,3 +69,11 @@
 @keyframes search-roll { from { left: 0; transform: rotate(0deg); } to { left: calc(100% - 18px); transform: rotate(540deg); } }
 @keyframes search-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
 @media (prefers-reduced-motion: reduce) { .search-loading-ball { left: calc(50% - 9px); } }
+.result-summary { margin-bottom: 4px; }
+.result-tabs { margin: 22px 0 18px; gap: 22px; overflow-x: auto; scrollbar-width: none; }
+.result-tabs::-webkit-scrollbar { display: none; }
+.result-tabs button { flex: none; white-space: nowrap; }
+.result-tabs button:focus-visible { outline: 2px solid #618147; outline-offset: 3px; border-radius: 2px; }
+.result-panel[hidden] { display: none; }
+@media (max-width: 600px) { .result-tabs { gap: 16px; } }
+.result-panel > .result-stats:first-child { border-top: 0; padding-top: 0; }

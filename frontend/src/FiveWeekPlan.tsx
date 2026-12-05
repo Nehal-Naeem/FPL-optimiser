@@ -41,24 +41,13 @@ export function MinutesAssumptions({ players, gameweeks, overrides, onChange, di
   </details>;
 }
 
-export function FiveWeekPlan({ result }: { result: Result }) {
-  const [active, setActive] = useState<number>();
+const projectionFor = (p: Player, gw: number) => p.projections?.find(w => w.gameweek === gw);
+
+export function PlanSummary({ result }: { result: Result }) {
   const weeks = result.weekly_plans ?? [];
-  const week = weeks.find(w => w.gameweek === active) ?? weeks[0];
-  if (!week) return null;
-  const byId = new Map(result.players.map(p => [p.id, p]));
-  const projection = (p: Player, gw = week.gameweek) => p.projections?.find(w => w.gameweek === gw);
+  if (!weeks.length) return null;
   const idleSpend = result.players.filter(p => !result.planned_starts?.[p.id]).reduce((sum,p) => sum+p.price, 0);
-  function entry(id: number, role: string) {
-    const p = byId.get(id)!;
-    const w = projection(p);
-    return <div className="weekly-player" key={id}>
-      <div><PlayerDetails player={p} /><small>{p.club} · {names[p.position]} · {role}</small></div>
-      <span>{points(w?.expected_points)} pts<small>{w?.expected_minutes.toFixed(0)} min{w?.minutes_overridden ? ' · assumed' : ''}</small></span>
-    </div>;
-  }
-  const baseline = result.baseline_weekly_plans?.find(w => w.gameweek === week.gameweek);
-  return <section className="five-week-plan" aria-label="Five-gameweek plan">
+  return <div className="plan-summary">
     <p className="projection-beta">Experimental projections · XI and captain returns drive selection</p>
     <div className="result-stats">
       <span>{weeks.length}-GW XI + captain <b>{points(result.projected_points)}</b></span>
@@ -69,8 +58,27 @@ export function FiveWeekPlan({ result }: { result: Result }) {
     <p className="fine-print">{result.projection_scope} One squad, with manual lineup changes before each deadline; future transfers and chips are not planned.</p>
     {result.tie_breaks_complete === false && <p className="diagnostic-note">The time limit stopped secondary bench/budget tie-breaks. Review reserve quality.</p>}
     {result.projection_warnings?.map(message => <p className="diagnostic-note" key={message}>{message}</p>)}
+  </div>;
+}
+
+export function WeeklyLineup({ result, active, onSelect }: { result: Result; active?: number; onSelect: (gameweek: number) => void }) {
+  const weeks = result.weekly_plans ?? [];
+  const week = weeks.find(w => w.gameweek === active) ?? weeks[0];
+  if (!week) return null;
+  const byId = new Map(result.players.map(p => [p.id, p]));
+  const projection = (p: Player) => projectionFor(p, week.gameweek);
+  function entry(id: number, role: string) {
+    const p = byId.get(id)!;
+    const w = projection(p);
+    return <div className="weekly-player" key={id}>
+      <div><PlayerDetails player={p} /><small>{p.club} · {names[p.position]} · {role}</small></div>
+      <span>{points(w?.expected_points)} pts<small>{w?.expected_minutes.toFixed(0)} min{w?.minutes_overridden ? ' · assumed' : ''}</small></span>
+    </div>;
+  }
+  const baseline = result.baseline_weekly_plans?.find(w => w.gameweek === week.gameweek);
+  return <div className="five-week-plan">
     <div className="week-selector" role="group" aria-label="Planning gameweek">{weeks.map(w => <button className="button secondary" type="button" key={w.gameweek}
-      aria-pressed={w.gameweek === week.gameweek} onClick={() => setActive(w.gameweek)}>GW {w.gameweek}</button>)}</div>
+      aria-pressed={w.gameweek === week.gameweek} onClick={() => onSelect(w.gameweek)}>GW {w.gameweek}</button>)}</div>
     <h4>GW {week.gameweek}: starting XI</h4>
     <p className="fine-print">{points(week.projected_xi_points)} XI + {points(week.captain_bonus)} captain bonus = {points(week.projected_points)} projected points.
       {baseline && ` Current squad: ${points(baseline.projected_points)}.`}</p>
@@ -80,7 +88,15 @@ export function FiveWeekPlan({ result }: { result: Result }) {
     <p className="fine-print">{money(week.bench_market_value)} on this week's bench. Its projections are excluded from the XI total.</p>
     {entry(week.bench_goalkeeper,'Backup goalkeeper')}{week.bench_order.map((id,i) => entry(id,`Bench ${i+1}`))}
     <p className="fine-print">Reliable cover: {week.covered_single_absences}/11 single-absence scenarios; {week.covered_double_absences}/{week.double_absence_scenarios} double-absence scenarios. {week.coverage_assumption}. These are stress tests, not forecast probabilities.</p>
-    <h4>Five-week rotation</h4>
+  </div>;
+}
+
+export function RotationTable({ result }: { result: Result }) {
+  const weeks = result.weekly_plans ?? [];
+  if (!weeks.length) return null;
+  const projection = projectionFor;
+  return <div className="five-week-plan">
+    <p className="fine-print">Each player's projected points, role and fixtures for every planned gameweek.</p>
     <div className="five-week-scroll"><table className="five-week-table"><thead><tr><th>Player</th>{weeks.map(w => <th key={w.gameweek}>GW {w.gameweek}</th>)}<th>Starts</th></tr></thead>
       <tbody>{result.players.map(p => <tr key={p.id}><th><PlayerDetails player={p} /><small>{money(p.price)} · {names[p.position]}</small></th>
         {weeks.map(w => {
@@ -92,5 +108,5 @@ export function FiveWeekPlan({ result }: { result: Result }) {
           </td>;
         })}<td>{result.planned_starts?.[p.id] ?? 0}/{weeks.length}</td></tr>)}</tbody>
     </table></div>
-  </section>;
+  </div>;
 }

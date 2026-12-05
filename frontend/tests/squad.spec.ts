@@ -244,6 +244,7 @@ test('replacement and optimizer popovers escape clipping and expose points compo
   await page.getByRole('tab', { name: 'Squad optimizer' }).click();
   await page.getByRole('button', { name: 'Optimize squad', exact: true }).click();
   await expect(page.getByText('OPTIMAL SQUAD FOUND')).toBeVisible();
+  await page.getByRole('tab', { name: 'Squad & budget' }).click();
   const result = page.locator('.result-player-entry').first();
   await result.locator('.player-name').click();
   await expect(page.locator('.player-popover')).toContainText('Experimental points');
@@ -331,6 +332,7 @@ test('optimizer diagnostics explain allocation, club exposure and objective limi
   await page.goto('/');
   await page.getByRole('button', { name: 'Build ideal squad' }).click();
   await page.getByRole('button', { name: 'Optimize squad', exact: true }).click();
+  await page.getByRole('tab', { name: 'Squad & budget' }).click();
   const diagnostics = page.getByRole('region', { name: 'Squad diagnostics' });
   await expect(diagnostics).toContainText('Projected weekly XIs');
   await expect(diagnostics).toContainText('captain bonuses');
@@ -347,10 +349,12 @@ test('points mode plans weekly XIs, captaincy, cover and explicit minutes', asyn
   await page.getByLabel('Player for minutes assumptions').selectOption('16');
   await page.getByLabel('Value Defender GW 11 minutes per fixture').fill('60');
   await page.getByRole('button', { name: 'Optimize squad', exact: true }).click();
-  const planner = page.getByRole('region', { name: 'Five-gameweek plan' });
+  const planner = page.getByRole('tabpanel', { name: 'Weekly lineup' });
   await expect(planner).toBeVisible();
   await expect(planner.locator('.weekly-xi .weekly-player')).toHaveCount(11);
-  await expect(planner.locator('.five-week-table tbody tr')).toHaveCount(15);
+  await page.getByRole('tab', { name: 'Five-week rotation' }).click();
+  await expect(page.getByRole('tabpanel', { name: 'Five-week rotation' }).locator('.five-week-table tbody tr')).toHaveCount(15);
+  await page.getByRole('tab', { name: 'Weekly lineup' }).click();
   // A hidden grid overflow can clip controls/results without widening the page.
   const panelsFit = await page.locator('.optimizer-controls,.optimizer-output').evaluateAll(elements =>
     elements.every(element => {
@@ -404,5 +408,52 @@ test('replacement and optimizer searches show a loading animation until results 
   await expect(page.getByRole('button', { name: 'Optimizing…' })).toBeDisabled();
   releaseOptimizer();
   await expect(searching).toHaveCount(0);
-  await expect(page.locator('.result-player').first()).toBeVisible();
+  await expect(page.getByRole('tabpanel', { name: 'Weekly lineup' }).locator('.weekly-player').first()).toBeVisible();
+});
+
+test('optimizer results are split into lineup, rotation and squad tabs', async ({ page }) => {
+  await page.goto('/');
+  await page.getByLabel('FPL team ID').fill('123');
+  await page.getByRole('button', { name: 'Import squad' }).click();
+  await expect(page.locator('.player-card')).toHaveCount(15);
+  await page.getByRole('tab', { name: 'Squad optimizer' }).click();
+  await page.getByRole('button', { name: 'Optimize squad', exact: true }).click();
+  await expect(page.getByText('OPTIMAL SQUAD FOUND')).toBeVisible();
+
+  const tabs = page.getByRole('tablist', { name: 'Optimizer result views' });
+  await expect(tabs.getByRole('tab')).toHaveText(['Weekly lineup', 'Five-week rotation', 'Squad & budget']);
+  const lineupTab = tabs.getByRole('tab', { name: 'Weekly lineup' });
+  const rotationTab = tabs.getByRole('tab', { name: 'Five-week rotation' });
+  const squadTab = tabs.getByRole('tab', { name: 'Squad & budget' });
+  const lineup = page.getByRole('tabpanel', { name: 'Weekly lineup' });
+  await expect(lineupTab).toHaveAttribute('aria-selected', 'true');
+  await expect(lineup.locator('.weekly-xi .weekly-player')).toHaveCount(11);
+  await expect(page.locator('.five-week-table')).toBeHidden();
+  await expect(page.locator('.result-player').first()).toBeHidden();
+  // The headline result and transfer decision stay visible above every tab.
+  const summary = page.locator('.result-summary');
+  await expect(summary.locator('.transfer-summary')).toContainText('IN');
+
+  await lineup.getByRole('button', { name: 'GW 15', exact: true }).click();
+  await rotationTab.click();
+  await expect(rotationTab).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tabpanel', { name: 'Five-week rotation' }).locator('.five-week-table tbody tr')).toHaveCount(15);
+  await expect(lineup).toBeHidden();
+  await expect(summary).toBeVisible();
+
+  await rotationTab.press('ArrowRight');
+  await expect(squadTab).toBeFocused();
+  await expect(squadTab).toHaveAttribute('aria-selected', 'true');
+  const squadPanel = page.getByRole('tabpanel', { name: 'Squad & budget' });
+  await expect(squadPanel.locator('.result-player')).toHaveCount(15);
+  await expect(squadPanel.getByRole('region', { name: 'Squad diagnostics' })).toBeVisible();
+  await squadTab.press('ArrowRight');
+  await expect(lineupTab).toBeFocused();
+  await expect(lineup.getByRole('heading', { name: 'GW 15: starting XI' })).toBeVisible();
+
+  await squadTab.click();
+  await page.getByRole('button', { name: 'Optimize squad', exact: true }).click();
+  await expect(page.getByText('OPTIMAL SQUAD FOUND')).toBeVisible();
+  await expect(lineupTab).toHaveAttribute('aria-selected', 'true');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(false);
 });
