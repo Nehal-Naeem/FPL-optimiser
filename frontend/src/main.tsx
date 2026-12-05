@@ -260,6 +260,17 @@ function App() {
 
           {tab === 'optimizer' && <>
             <div className="section-heading"><div><h2>Squad optimizer</h2><p className="subtle">Choose a squad objective within budget, position, and club limits.</p></div><span className="pill">15 PLAYERS · MAX 3 PER CLUB</span></div>
+            <section className="xp-explainer" aria-labelledby="xp-explainer-title">
+              <h3 id="xp-explainer-title">How expected points are worked out</h3>
+              <p>Every player gets a points estimate for each of the next five gameweeks. Here is what goes into it:</p>
+              <ol>
+                <li><strong>Past matches</strong>This season's games, with the most recent five gameweeks counting double. Players with only a few games are blended with a typical player in the same position, so one lucky match doesn't skew them.</li>
+                <li><strong>Will they play?</strong>How often they start and last 60 minutes, combined with FPL's injury and suspension news for the next gameweek.</li>
+                <li><strong>How they score</strong>Points come from the quality of chances they get and create (expected goals and assists), not just goals already scored, plus clean sheets, saves, defensive work and bonus, minus cards and goals conceded.</li>
+                <li><strong>Who they face</strong>Each match is adjusted for how strong the opponent is and whether it's home or away. Double gameweeks count both games; blank weeks score zero.</li>
+              </ol>
+              <p className="xp-explainer-note">The optimizer then picks the squad whose best starting XI and captain each week add up to the most points, within your budget and transfer limit. These are estimates, not guarantees.</p>
+            </section>
             <div className="optimizer-layout"><form className="optimizer-controls" onSubmit={runOptimizer}>
               <p className="control-note">Five-gameweek points plan (beta). Prioritises weekly XIs and captains, then cover, fewer moves and lower spend. Unavailable owned players default to zero minutes unless overridden.</p>
               {!catalog?.projection_gameweeks?.length && <p className="fine-print">Points planning requires a refreshed projection snapshot.</p>}

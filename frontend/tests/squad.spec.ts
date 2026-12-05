@@ -499,3 +499,21 @@ test('workspace tools are ordered squad, optimizer, then replacements', async ({
   await expect(page.getByRole('tablist', { name: 'Squad tools' }).getByRole('tab')).toHaveText([/^Your squad/, order[1], order[2]]);
   await expect(page.getByRole('navigation', { name: 'Workspace' }).getByRole('button')).toHaveText(order.map(name => new RegExp(name)));
 });
+
+test('optimizer explains expected points in plain language above the controls', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('tab', { name: 'Squad optimizer' }).click();
+  const explainer = page.getByRole('region', { name: 'How expected points are worked out' });
+  await expect(explainer).toBeVisible();
+  await expect(explainer.getByRole('listitem')).toHaveCount(4);
+  for (const idea of ['recent', 'injury', 'chances', 'opponent', 'captain', 'estimates']) {
+    await expect(explainer).toContainText(new RegExp(idea, 'i'));
+  }
+  const above = await page.evaluate(() => {
+    const box = document.querySelector('.xp-explainer')!.getBoundingClientRect();
+    const controls = document.querySelector('.optimizer-layout')!.getBoundingClientRect();
+    return box.bottom <= controls.top;
+  });
+  expect(above).toBe(true);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(false);
+});

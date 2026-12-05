@@ -104,3 +104,13 @@
   .lineup-points { font-size: 8px; }
 }
 @media (max-width: 420px) { .lineup-slot .player-info-icon { display: none; } }
+.xp-explainer { margin: 0 0 18px; padding: 18px 20px; background: #edf2e5; border: 1px solid #dce4cf; border-radius: 8px; color: #556b49; }
+.xp-explainer h3 { font-size: 13px; font-weight: 650; letter-spacing: -.2px; color: var(--green); }
+.xp-explainer > p { font-size: 11px; line-height: 1.7; margin: 6px 0 0; color: #74846a; }
+.xp-explainer ol { list-style: none; counter-reset: xp; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin: 14px 0 0; padding: 0; }
+.xp-explainer li { counter-increment: xp; font-size: 10.5px; line-height: 1.65; color: #74846a; min-width: 0; }
+.xp-explainer li strong { display: flex; align-items: center; gap: 7px; margin-bottom: 4px; font-size: 11px; font-weight: 600; color: #3f5f35; }
+.xp-explainer li strong::before { content: counter(xp); display: grid; place-content: center; flex: none; width: 18px; height: 18px; border-radius: 50%; background: var(--green); color: var(--lime); font-size: 9px; font-weight: 700; }
+.xp-explainer .xp-explainer-note { margin-top: 14px; padding-top: 12px; border-top: 1px solid #d8e1ce; }
+@media (max-width: 1100px) { .xp-explainer ol { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .xp-explainer { padding: 16px; } .xp-explainer ol { grid-template-columns: minmax(0, 1fr); gap: 12px; } }
