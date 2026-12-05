@@ -61,6 +61,19 @@ to 0.001), then maximise a formation-aware reserve appearance proxy, then fewer 
 budget. Secondary objectives run only after primary optimality is proved; incomplete
 tie-breaks are disclosed. A feasible result does not claim proven optimality.
 
+Before building the model, `dominance_filter` drops a non-owned player when
+same-position players with a price no higher and at least equal rounded points and
+play probability in every horizon week (ties broken by lower id) span at least
+`selected + 4 + 1` clubs. `selected` is how many of those dominators could already
+be in the squad: the position quota minus one, or in transfer mode at most the
+owned dominators plus `max_transfers − 1`. The other fourteen squad members can
+fill at most four clubs, so an available dominator always exists, and swapping to
+it cannot reduce points, reserve cover, or increase moves or spend. Owned players
+are never removed. The solver uses one search worker with `linearization_level=2`
+and probing presolve disabled, and locks each proven objective with `>=` before the
+next stage. On the December 2026 live-sized snapshot (about 400 eligible players),
+both modes proved all three objectives within roughly two seconds.
+
 Weekly bench order uses single-absence projected cover loss, then projected points.
 The planner enumerates formation-legal substitutions in bench priority, including
 separate GK replacement, without reusing reserves. It reports all 11 single and 55

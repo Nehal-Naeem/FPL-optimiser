@@ -46,6 +46,13 @@ tie-breaks run only after the preceding objective is proved optimal, and unfinis
 tie-breaks are flagged. Objective comparisons round each player's GW points to
 0.001, while the published projection components retain their original precision.
 
+Before solving, an exact dominance filter removes non-owned players who can never
+be needed: another same-position player at no higher price, with at least the same
+rounded points and appearance likelihood in every week, can always replace them
+within club limits. It never changes the objective values. With that filter and
+tuned CP-SAT settings, live-sized searches usually prove every objective in about
+one to two seconds; the flag remains for unusually hard requests.
+
 ### Individual replacements
 
 For every affordable, same-position, non-owned player that preserves club limits,

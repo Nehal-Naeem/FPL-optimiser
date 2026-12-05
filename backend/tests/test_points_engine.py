@@ -6,7 +6,7 @@ import pytest
 from backend.engine import optimize
 from backend.models import FixtureProjection, GameweekProjection, MinutesOverride, OptimizeRequest
 from backend.points_engine import assumed_fixture, automatic_replacements, prepare_players, weekly_plan
-from backend.models import DomainError, QUOTAS
+from backend.models import DomainError, Pick, QUOTAS
 
 ASOF=datetime(2026,11,13,tzinfo=timezone.utc)
 DEADLINE=datetime(2099,1,1,tzinfo=timezone.utc)
@@ -163,3 +163,81 @@ def test_api_points_serialization_version_and_override_isolation(dataset,players
             assert client.post('/api/optimize',json=invalid).status_code==422
     finally:
         app.dependency_overrides.clear()
+
+
+def synthetic_pool(players, size, seed):
+    import random
+    rng = random.Random(seed)
+    base = next(iter(players.values()))
+    positions = [1] * (size // 10) + [2] * (size * 3 // 10) + [3] * (size * 4 // 10)
+    positions += [4] * (size - len(positions))
+    pool = {}
+    for i, pos in enumerate(positions, 1):
+        quality = rng.random()
+        price = 40 + int(quality * 80) + rng.randint(-5, 5)
+        points = tuple(round(1 + 6 * quality + rng.uniform(-1.5, 1.5), 3) for _ in range(5))
+        probability = round(rng.uniform(0.6, 1), 3)
+        player = base.model_copy(update={'id': i, 'name': f'P{i}', 'team_id': (i % 20) + 1,
+                                         'club': f'Club {(i % 20) + 1}', 'position': pos, 'price': price})
+        pool[i] = project(player, points, probability)
+    return pool
+
+
+def test_dominance_filter_keeps_owned_and_requires_enough_clubs(players):
+    from backend.points_engine import dominance_filter
+    weak = project(players[2], (1,) * 5, 0.5)
+    # Nine strictly better, cheaper defenders: enough clubs for a 5-player quota (5 + 4).
+    better = [project(players[4].model_copy(update={'id': 100 + i, 'team_id': 30 + i, 'price': 40}), (5,) * 5)
+              for i in range(9)]
+    weak_def = project(players[4].model_copy(update={'id': 50, 'team_id': 1, 'price': 50}), (1,) * 5, 0.5)
+    pool = [weak_def, *better, weak]
+    prices = {p.id: p.price for p in pool}
+    kept = {p.id for p in dominance_filter(pool, set(), prices)}
+    assert 50 not in kept and all(p.id in kept for p in better) and weak.id in kept
+    assert 50 in {p.id for p in dominance_filter(pool, {50}, prices)}
+    # Concentrate the dominators in three clubs: club limits could block every swap, so keep.
+    crowded = [p.model_copy(update={'team_id': 30 + i % 3}) for i, p in enumerate(better)]
+    assert 50 in {p.id for p in dominance_filter([weak_def, *crowded], set(), prices)}
+    # One transfer: only one new player enters, so fewer clubs suffice (0 owned dominators + 1 - 1 + 4 + 1 = 5).
+    five_clubs = better[:5]
+    assert 50 in {p.id for p in dominance_filter([weak_def, *five_clubs], set(), prices)}
+    assert 50 not in {p.id for p in dominance_filter([weak_def, *five_clubs], set(), prices, max_transfers=1)}
+
+
+def test_dominance_filter_is_not_fooled_by_identical_players(players):
+    from backend.points_engine import dominance_filter
+    clones = [project(players[4].model_copy(update={'id': 200 + i, 'team_id': 40 + i, 'price': 45}), (3,) * 5)
+              for i in range(12)]
+    kept = dominance_filter(clones, set(), {p.id: p.price for p in clones})
+    # Identical players dominate by id order only, so the lowest ids always survive.
+    assert {p.id for p in kept} >= {200, 201, 202, 203, 204}
+
+
+@pytest.mark.parametrize('seed', range(4))
+@pytest.mark.parametrize('mode', ['ideal', 'transfers'])
+def test_dominance_filter_preserves_optimal_results(players, monkeypatch, seed, mode):
+    from backend import points_engine
+    pool = synthetic_pool(players, 70, seed)
+    by_position = {pos: [p for p in pool.values() if p.position == pos] for pos in QUOTAS}
+    owned = []
+    clubs = Counter()
+    for pos, n in QUOTAS.items():
+        for p in sorted(by_position[pos], key=lambda p: p.price):
+            if len([o for o in owned if pool[o.player_id].position == pos]) < n and clubs[p.team_id] < 3:
+                owned.append(Pick(player_id=p.id, selling_price=p.price, estimated=False)); clubs[p.team_id] += 1
+    kwargs = {'mode': 'transfers', 'squad': owned, 'bank': 30, 'max_transfers': seed % 3 + 1} if mode == 'transfers' else {}
+    req = OptimizeRequest(contract_version=2, objective='five_gw_points', budget=900, dataset_version='test',
+                          **({'mode': 'ideal'} | kwargs))
+    filtered = optimize(req, pool, time_limit=60)
+    monkeypatch.setattr(points_engine, 'dominance_filter', lambda pool, *a, **k: list(pool))
+    full = optimize(req, pool, time_limit=60)
+    assert filtered['status'] == full['status'] == 'OPTIMAL'
+    assert filtered['tie_breaks_complete'] and full['tie_breaks_complete']
+    assert filtered['projected_points'] == pytest.approx(full['projected_points'])
+    assert sorted(p.id for p in filtered['players']) == sorted(p.id for p in full['players'])
+
+
+def test_realistic_pool_completes_tie_breaks_within_time_limit(players):
+    pool = synthetic_pool(players, 400, 11)
+    result = optimize(request(), pool)
+    assert result['status'] == 'OPTIMAL' and result['tie_breaks_complete'] is True

@@ -187,6 +187,45 @@ def weekly_plan(squad,week_index,starters=None,captain=None, *, light=False):
         'coverage_assumption':'Reserves with estimated appearance likelihood at least 80%; stress scenarios, not expected autosub points'}
 
 
+FULL_CLUBS = 4  # Fourteen other squad members can fill at most four clubs to the three-player limit.
+
+
+def dominance_filter(pool, owned, prices, max_transfers=None):
+    """Drop non-owned players who can never be needed in an optimal squad.
+
+    A dominator has the same position, a price no higher, and at least the same
+    rounded expected points and play probability in every horizon week (ties
+    broken by lower id, so dominance is a strict order). Swapping a dominated
+    player for an available dominator never worsens points, cover, transfers or
+    spend. A dominator is unavailable only if it is already selected or its club
+    is full, so a player is dropped only when its dominators span enough clubs
+    that one is always available. Owned players are always kept.
+    """
+    profile = {p.id: (tuple(unit(w.expected_points) for w in p.projections),
+                      tuple(unit(w.play_probability) for w in p.projections)) for p in pool}
+    kept = []
+    for p in pool:
+        if p.id in owned:
+            kept.append(p); continue
+        points, probability = profile[p.id]
+        clubs, owned_dominators = set(), 0
+        for d in pool:
+            if d.id == p.id or d.position != p.position or prices[d.id] > prices[p.id]:
+                continue
+            d_points, d_probability = profile[d.id]
+            if not (all(a >= b for a, b in zip(d_points, points)) and all(a >= b for a, b in zip(d_probability, probability))):
+                continue
+            if (d_points, d_probability, prices[d.id]) == (points, probability, prices[p.id]) and d.id > p.id:
+                continue
+            clubs.add(d.team_id); owned_dominators += d.id in owned
+        selected = QUOTAS[p.position] - 1
+        if max_transfers is not None:
+            selected = min(selected, owned_dominators + max_transfers - 1)
+        if len(clubs) < max(selected, 0) + FULL_CLUBS + 1:
+            kept.append(p)
+    return kept
+
+
 def optimize_points(request:OptimizeRequest,players:dict[int,Player],time_limit=10.0):
     from .engine import validate_squad
     if request.squad or request.mode=='transfers': validate_squad(request.squad,players)
@@ -195,13 +234,14 @@ def optimize_points(request:OptimizeRequest,players:dict[int,Player],time_limit=
     owned={p.player_id:p for p in request.squad}
     transfer=request.mode=='transfers'
     pool=sorted(eligible.values(),key=lambda p:p.id)
+    prices={p.id:owned[p.id].selling_price if transfer and p.id in owned else p.price for p in pool}
+    pool=dominance_filter(pool,set(owned),prices,request.max_transfers if transfer else None)
     model=cp_model.CpModel()
     x={p.id:model.new_bool_var(f'squad_{p.id}') for p in pool}
     variables=list(x.values())
     for pos,n in QUOTAS.items(): model.add(sum(x[p.id] for p in pool if p.position==pos)==n)
     for team in {p.team_id for p in pool}: model.add(sum(x[p.id] for p in pool if p.team_id==team)<=3)
     available=request.bank+sum(p.selling_price for p in owned.values()) if transfer else request.budget
-    prices={p.id:owned[p.id].selling_price if transfer and p.id in owned else p.price for p in pool}
     spend=sum(prices[p.id]*x[p.id] for p in pool)
     model.add(spend<=available)
     if transfer:
@@ -243,13 +283,16 @@ def optimize_points(request:OptimizeRequest,players:dict[int,Player],time_limit=
         if remaining<=0:break
         model.maximize(objective)
         solver=cp_model.CpSolver();solver.parameters.num_search_workers=1
+        # Measured on live-sized pools: the stronger LP relaxation proves the XI/captain bound quickly,
+        # and repeated probing presolve otherwise dominates each lexicographic stage.
+        solver.parameters.linearization_level=2;solver.parameters.cp_model_probing_level=0
         solver.parameters.max_time_in_seconds=remaining
         status=solver.solve(model)
         if index==0:primary_status=solver.status_name(status)
         if status not in (cp_model.OPTIMAL,cp_model.FEASIBLE):break
         values={v.index:solver.value(v) for v in variables}
         if status!=cp_model.OPTIMAL:break
-        model.add(objective==solver.value(objective))
+        model.add(objective>=solver.value(objective))
         model.clear_hints()
         for v in variables:model.add_hint(v,values[v.index])
         if index==2:tie_complete=True
