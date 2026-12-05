@@ -183,7 +183,7 @@ function App() {
           <p>Review player projections, upcoming fixtures, and squad options within your budget.</p></section>
 
         <section className="import-bar" aria-labelledby="import-title"><div><h2 id="import-title">Import squad</h2><p>Enter your public FPL team ID.</p></div>
-          <form onSubmit={importTeam}><label className="sr-only" htmlFor="team-id">FPL team ID</label><input id="team-id" type="number" min="1" max="2147483647" step="1" placeholder="Enter your FPL team ID" value={teamId} onChange={e => setTeamId(e.target.value)} required />
+          <form onSubmit={importTeam}><label className="sr-only" htmlFor="team-id">FPL team ID</label><input id="team-id" type="text" inputMode="numeric" pattern="[1-9][0-9]*" maxLength={10} autoComplete="off" placeholder="Enter your FPL team ID" value={teamId} onChange={e => setTeamId(e.target.value.replace(/\D/g, ''))} required />
             <button className="button primary" disabled={!!busy || !catalog} type="submit">{busy === 'Importing squad' ? 'Importing…' : 'Import squad'} <span aria-hidden="true">↗</span></button></form>
         </section>
         <p className="import-help">Find your ID in your FPL Points page URL: /entry/<strong>123456</strong>/event/… · Imports the latest published deadline snapshot.</p>
