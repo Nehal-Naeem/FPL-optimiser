@@ -173,3 +173,19 @@ optimizations were `OPTIMAL` with tie-breaks complete in about 3.7 s; the served
 bundle had the new tab order. After promotion, 100% of traffic routes to
 `fpl-web-00010-xaf`, `allUsers` invoker access is unchanged, and the public bundle
 shows the new order. Revision `fpl-web-00008-dew` remains available for rollback.
+
+
+## 2026-12-05 web update: How this works explainer
+
+Frontend-only changes `f6f7068`, `df672ed` and `16a118b`: a plain-language
+expected-points explainer in a collapsible "How this works" panel above the
+optimizer controls, with the collapsed state remembered per browser. Image
+`fpl-web:points-v2-16a118b`; build `2372c04b-0bd3-4484-a609-3ae01e6d0f84`;
+revision `fpl-web-00012-lib`, from clean, pushed commit `16a118b`. Staged with no
+traffic under tag `howitworks-16a118b`: health, `/api/players`, team import and
+replacements returned 200; ideal and two-transfer optimizations were `OPTIMAL`
+with tie-breaks complete (6.3 s and 5.5 s, slower than earlier runs, likely a
+cold instance); the served bundle contained the panel and no retired heading.
+After promotion, 100% of traffic routes to `fpl-web-00012-lib`, `allUsers`
+invoker access is unchanged, and the public bundle contains the panel. Revision
+`fpl-web-00010-xaf` remains available for rollback.
