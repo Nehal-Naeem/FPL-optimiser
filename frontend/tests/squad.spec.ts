@@ -517,3 +517,23 @@ test('optimizer explains expected points in plain language above the controls', 
   expect(above).toBe(true);
   expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(false);
 });
+
+test('the expected points explainer collapses under "How this works" and remembers the choice', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('tab', { name: 'Squad optimizer' }).click();
+  const toggle = page.locator('.xp-explainer > summary');
+  await expect(toggle).toHaveText(/How this works/);
+  const explainer = page.getByRole('region', { name: 'How expected points are worked out' });
+  await expect(explainer).toBeVisible();
+  await toggle.click();
+  await expect(explainer).toBeHidden();
+  await page.reload();
+  await page.getByRole('tab', { name: 'Squad optimizer' }).click();
+  await expect(page.locator('.xp-explainer > summary')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'How expected points are worked out' })).toBeHidden();
+  await page.locator('.xp-explainer > summary').press('Enter');
+  await expect(page.getByRole('region', { name: 'How expected points are worked out' })).toBeVisible();
+  await page.reload();
+  await page.getByRole('tab', { name: 'Squad optimizer' }).click();
+  await expect(page.getByRole('region', { name: 'How expected points are worked out' })).toBeVisible();
+});

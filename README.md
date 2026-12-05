@@ -16,8 +16,9 @@ affordable replacements, and building a legal squad around experimental five-gam
   completed-gameweek points, minutes, starts and xG/xA rates when available.
 - Offers a five-gameweek points plan with weekly starting XIs, captains,
   vice-captains, bench order, rotation and current-squad comparisons.
-- Explains in plain language, above the optimizer controls, how expected points
-  are estimated and what the optimizer maximises.
+- Explains in plain language, in a collapsible "How this works" panel above the
+  optimizer controls, how expected points are estimated and what the optimizer
+  maximises. The browser remembers whether the panel was collapsed.
 - Supports optional minutes assumptions and flags expensive benches, uncertain
   playing time, shared club exposure and incomplete or stale data.
 

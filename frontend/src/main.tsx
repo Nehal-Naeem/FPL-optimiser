@@ -26,6 +26,14 @@ function SearchLoading({ title, detail }: { title: string; detail: string }) {
   </div>;
 }
 
+const EXPLAINER_KEY = 'touchline.howThisWorks';
+function explainerStartsOpen() {
+  try { return localStorage.getItem(EXPLAINER_KEY) !== 'closed'; } catch { return true; }
+}
+function rememberExplainer(open: boolean) {
+  try { localStorage.setItem(EXPLAINER_KEY, open ? 'open' : 'closed'); } catch { /* storage unavailable: keep the default */ }
+}
+
 const RESULT_VIEWS = [['lineup', 'Weekly lineup'], ['rotation', 'Five-week rotation'], ['squad', 'Squad & budget']] as const;
 type ResultView = typeof RESULT_VIEWS[number][0];
 
@@ -104,6 +112,7 @@ function App() {
   const [teamId, setTeamId] = useState('');
   const [tab, setTab] = useState<'squad' | 'value' | 'optimizer'>('squad');
   const [resultView, setResultView] = useState<ResultView>('lineup');
+  const [explainerOpen, setExplainerOpen] = useState(explainerStartsOpen);
   const [planWeek, setPlanWeek] = useState<number>();
   const [mode, setMode] = useState<'ideal' | 'transfers'>('transfers');
   const [minutesOverrides, setMinutesOverrides] = useState<MinutesOverride[]>([]);
@@ -260,7 +269,9 @@ function App() {
 
           {tab === 'optimizer' && <>
             <div className="section-heading"><div><h2>Squad optimizer</h2><p className="subtle">Choose a squad objective within budget, position, and club limits.</p></div><span className="pill">15 PLAYERS · MAX 3 PER CLUB</span></div>
-            <section className="xp-explainer" aria-labelledby="xp-explainer-title">
+            <details className="xp-explainer" open={explainerOpen}>
+              <summary onClick={e => { e.preventDefault(); const open = !explainerOpen; setExplainerOpen(open); rememberExplainer(open); }}>How this works</summary>
+              <section aria-labelledby="xp-explainer-title">
               <h3 id="xp-explainer-title">How expected points are worked out</h3>
               <p>Every player gets a points estimate for each of the next five gameweeks. Here is what goes into it:</p>
               <ol>
@@ -270,7 +281,8 @@ function App() {
                 <li><strong>Who they face</strong>Each match is adjusted for how strong the opponent is and whether it's home or away. Double gameweeks count both games; blank weeks score zero.</li>
               </ol>
               <p className="xp-explainer-note">The optimizer then picks the squad whose best starting XI and captain each week add up to the most points, within your budget and transfer limit. These are estimates, not guarantees.</p>
-            </section>
+              </section>
+            </details>
             <div className="optimizer-layout"><form className="optimizer-controls" onSubmit={runOptimizer}>
               <p className="control-note">Five-gameweek points plan (beta). Prioritises weekly XIs and captains, then cover, fewer moves and lower spend. Unavailable owned players default to zero minutes unless overridden.</p>
               {!catalog?.projection_gameweeks?.length && <p className="fine-print">Points planning requires a refreshed projection snapshot.</p>}
