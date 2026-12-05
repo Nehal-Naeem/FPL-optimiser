@@ -14,6 +14,17 @@ const projected = (p: Player) => p.projections?.length ? p.projections.reduce((n
 const gain = (n: number) => n > 0 && n < 0.1 ? '+<0.1' : `${n > 0 ? '+' : ''}${n.toFixed(1)}`;
 const date = (s: string) => new Date(s).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 
+const SEARCH_REPLACEMENTS = 'Finding replacements';
+const SEARCH_OPTIMIZER = 'Optimizing your squad';
+
+function SearchLoading({ title, detail }: { title: string; detail: string }) {
+  return <div className="search-loading" role="status" aria-live="polite">
+    <div className="search-loading-pitch" aria-hidden="true"><span className="search-loading-ball" /></div>
+    <strong>{title}…</strong><p>{detail}</p>
+    <div className="search-loading-bars" aria-hidden="true"><span /><span /><span /></div>
+  </div>;
+}
+
 function Shirt({ position, muted = false }: { position: number; muted?: boolean }) {
   return <svg className={`shirt shirt-${position} ${muted ? 'muted' : ''}`} viewBox="0 0 48 48" aria-hidden="true">
     <path d="M15 7 6 12 2 23l9 4 3-6v21h20V21l3 6 9-4-4-11-9-5c-2 7-16 7-18 0Z" />
@@ -127,7 +138,7 @@ function App() {
   }
 
   async function analyze(nextSquad = squad, nextBank = bank) {
-    setError(''); setBusy('Finding replacements');
+    setError(''); setBusy(SEARCH_REPLACEMENTS);
     try {
       const response = await api<{ replacements: Replacement[]; baseline_projected_points: number }>('/replacements', { ...payload(), squad: nextSquad, bank: nextBank });
       setAlternatives(response.replacements); setBaselinePoints(response.baseline_projected_points);
@@ -136,7 +147,7 @@ function App() {
   }
 
   async function runOptimizer(e: React.FormEvent) {
-    e.preventDefault(); setError(''); setResult(undefined); setBusy('Optimizing your squad');
+    e.preventDefault(); setError(''); setResult(undefined); setBusy(SEARCH_OPTIMIZER);
     try { setResult(await api<Result>('/optimize', { ...payload(), mode, budget, max_transfers: cap, minutes_overrides: minutesOverrides })); }
     catch (e) { setError((e as Error).message); }
     finally { setBusy(''); }
@@ -193,7 +204,7 @@ function App() {
         {catalog?.stale && <div className="banner warning-banner">No successful data check in more than 12 hours. Results use the displayed data snapshot.</div>}
         {catalog?.last_checked_at && <p className="fine-print">Data checked {date(catalog.last_checked_at)} · Projections calculated {date(catalog.projections_updated_at)}</p>}
         {missing > 0 && <div className="banner warning-banner">{missing} players are missing from this catalog. Re-import your team.</div>}
-        {busy && <div className="loading" role="status"><span className="spinner" />{busy}…</div>}
+        {busy && busy !== SEARCH_REPLACEMENTS && busy !== SEARCH_OPTIMIZER && <div className="loading" role="status"><span className="spinner" />{busy}…</div>}
 
         <section className="stats" aria-label="Squad summary">
           <div><span>YOUR SQUAD</span><strong>{team ? team.name : 'No squad imported'}<small>{team ? `GW ${team.source_gameweek} snapshot · ${squad.length} players · editable` : 'Enter a team ID above'}</small></strong></div>
@@ -214,12 +225,13 @@ function App() {
           </>}
 
           {tab === 'value' && <>
-            <div className="section-heading"><div><h2>Player replacements</h2><p className="subtle">Same-position swaps: points upgrades and budget savings, including affordable bank-funded moves.</p></div><button className="button primary" disabled={!!busy || squad.length !== 15 || !!missing || catalog?.projection_stale || !catalog?.projection_gameweeks?.length} onClick={() => void analyze()}>Find replacements <span aria-hidden="true">↗</span></button></div>
+            <div className="section-heading"><div><h2>Player replacements</h2><p className="subtle">Same-position swaps: points upgrades and budget savings, including affordable bank-funded moves.</p></div><button className="button primary" disabled={!!busy || squad.length !== 15 || !!missing || catalog?.projection_stale || !catalog?.projection_gameweeks?.length} onClick={() => void analyze()}>{busy === SEARCH_REPLACEMENTS ? <span className="button-busy"><span className="spinner" aria-hidden="true" />Finding…</span> : <>Find replacements <span aria-hidden="true">↗</span></>}</button></div>
             {!squad.length && <div className="empty-panel">Import your squad to find individual replacements.</div>}
             <MinutesAssumptions players={players} gameweeks={catalog?.projection_gameweeks ?? []} overrides={minutesOverrides}
               onChange={value => { setMinutesOverrides(value); invalidate(); }} disabled={!!busy} />
-            {squad.length > 0 && !alternatives && <div className="empty-panel">Select Find replacements to compare your best weekly XIs and captains before and after each swap.</div>}
-            {alternatives && <><p className="fine-print">Baseline: {baselinePoints?.toFixed(1)} projected XI + captain points. Each suggestion is an independent swap. Applying one updates your squad and bank, then recalculates. Do not add gains from separate suggestions.</p>{alternatives.map(row => <article className="replacement-row" key={row.player_id}>
+            {busy === SEARCH_REPLACEMENTS && <SearchLoading title={SEARCH_REPLACEMENTS} detail="Testing every affordable same-position swap against your weekly XIs and captains. This usually takes a few seconds." />}
+            {busy !== SEARCH_REPLACEMENTS && squad.length > 0 && !alternatives && <div className="empty-panel">Select Find replacements to compare your best weekly XIs and captains before and after each swap.</div>}
+            {busy !== SEARCH_REPLACEMENTS && alternatives && <><p className="fine-print">Baseline: {baselinePoints?.toFixed(1)} projected XI + captain points. Each suggestion is an independent swap. Applying one updates your squad and bank, then recalculates. Do not add gains from separate suggestions.</p>{alternatives.map(row => <article className="replacement-row" key={row.player_id}>
               <div className="replacement-current"><span className="eyebrow">{shorts[byId.get(row.player_id)!.position]} · CURRENT</span><PlayerDetails player={byId.get(row.player_id)!} heading /><p>{money(squad.find(p => p.player_id === row.player_id)!.selling_price)} selling price</p><FixtureStrip player={byId.get(row.player_id)!} /></div>
               <div className="replacement-options">{([['Points improvements', row.upgrades], ['Budget savings', row.savings_moves]] as const).map(([title,candidates]) => <section key={title} aria-label={title}><h3>{title}</h3>{candidates.length ? candidates.map(candidate => <div className="candidate" key={candidate.player.id}>
                 <div><PlayerDetails player={candidate.player} /><span>{candidate.player.club} · {money(candidate.player.price)} · {candidate.price_label}</span><Availability player={candidate.player} />
@@ -247,11 +259,11 @@ function App() {
               </> : <><p>Select a new 15-player squad within your budget.</p><MoneyInput label="Squad budget" value={budget} disabled={!!busy} onChange={n => { setBudget(n); setResult(undefined); }} /></>}
               {<MinutesAssumptions players={players} gameweeks={catalog?.projection_gameweeks ?? []}
                 overrides={minutesOverrides} onChange={value => { setMinutesOverrides(value); invalidate(); }} disabled={!!busy} />}
-              <button className="button primary" disabled={!!busy || !catalog || (catalog.projection_stale || !catalog.projection_gameweeks?.length) || (mode === 'transfers' && (squad.length !== 15 || !!missing))} type="submit">Optimize squad <span aria-hidden="true">↗</span></button>
+              <button className="button primary" disabled={!!busy || !catalog || (catalog.projection_stale || !catalog.projection_gameweeks?.length) || (mode === 'transfers' && (squad.length !== 15 || !!missing))} type="submit">{busy === SEARCH_OPTIMIZER ? <span className="button-busy"><span className="spinner" aria-hidden="true" />Optimizing…</span> : <>Optimize squad <span aria-hidden="true">↗</span></>}</button>
               {mode === 'transfers' && !squad.length && <p className="fine-print">Import a squad first, or switch to Build ideal squad.</p>}
               <div className="rules"><span>✓ Position quotas</span><span>✓ Up to 3 per club</span><span>✓ No duplicate players</span><span>✓ Within budget</span></div>
             </form><div className="optimizer-output" aria-live="polite">
-              {!result ? <div className="optimizer-empty"><h3>No optimization result</h3><p>Set a budget or transfer limit, then select Optimize squad.</p><span className="fine-print">Experimental points guide weekly XIs and captaincy.</span></div> : result.players.length === 0 ? <div className="empty-panel"><h3>{result.status === 'INFEASIBLE' ? 'No feasible squad' : 'No result yet'}</h3><p>{result.message}</p></div> : <>
+              {busy === SEARCH_OPTIMIZER ? <SearchLoading title={SEARCH_OPTIMIZER} detail="Searching legal 15-player squads and weekly lineups within your budget. This can take up to about ten seconds." /> : !result ? <div className="optimizer-empty"><h3>No optimization result</h3><p>Set a budget or transfer limit, then select Optimize squad.</p><span className="fine-print">Experimental points guide weekly XIs and captaincy.</span></div> : result.players.length === 0 ? <div className="empty-panel"><h3>{result.status === 'INFEASIBLE' ? 'No feasible squad' : 'No result yet'}</h3><p>{result.message}</p></div> : <>
                 <div className="result-header"><span className="eyebrow">{result.status === 'OPTIMAL' ? 'OPTIMAL SQUAD FOUND' : 'FEASIBLE SQUAD · OPTIMALITY NOT PROVEN'}</span><h3>{result.projected_points?.toFixed(1)} <small>projected XI + captain points</small></h3></div>
                 <FiveWeekPlan result={result} />
                 <div className="result-stats"><span>Remaining <b>{money(result.remaining_budget)}</b></span><span>Purchases <b>{money(result.purchase_cost)}</b></span>{mode === 'transfers' && <><span>Sales <b>{money(result.sale_proceeds)}</b></span><span>Transfers <b>{result.transfers}</b></span></>}</div>

@@ -53,3 +53,19 @@
 .projection-details details { padding: 8px 0; }
 .projection-details summary { cursor: pointer; }
 @media (max-width: 600px) { .weekly-xi { grid-template-columns: minmax(0,1fr); } }
+.button-busy { display: inline-flex; align-items: center; gap: 8px; }
+.button .spinner { flex: none; border-color: rgba(255,255,255,.35); border-top-color: #fff; }
+.search-loading { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 260px; padding: 40px 22px; text-align: center; color: #536d45; background: #edf2e5; border-radius: 7px; }
+.optimizer-output .search-loading { height: 100%; min-height: 330px; }
+.search-loading strong { font-size: 15px; font-weight: 500; letter-spacing: -.3px; }
+.search-loading p { margin: 0; max-width: 300px; font-size: 11px; line-height: 1.8; color: #88967c; }
+.search-loading-pitch { position: relative; width: 150px; height: 26px; margin-bottom: 6px; border-bottom: 2px solid #c9dab6; }
+.search-loading-ball { position: absolute; bottom: 2px; left: 0; width: 18px; height: 18px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff 0 30%, var(--lime) 31% 100%); border: 2px solid var(--green); animation: search-roll 1.6s ease-in-out infinite alternate; }
+.search-loading-ball::after { content: ''; position: absolute; inset: 3px 6px; border-left: 2px solid var(--green); border-radius: 1px; }
+.search-loading-bars { display: grid; gap: 7px; width: min(260px, 100%); margin-top: 14px; }
+.search-loading-bars span { height: 9px; border-radius: 5px; background: linear-gradient(90deg, #dde7d1 0%, #f6f9f1 50%, #dde7d1 100%); background-size: 200% 100%; animation: search-shimmer 1.4s linear infinite; }
+.search-loading-bars span:nth-child(2) { width: 82%; justify-self: center; animation-delay: .15s; }
+.search-loading-bars span:nth-child(3) { width: 64%; justify-self: center; animation-delay: .3s; }
+@keyframes search-roll { from { left: 0; transform: rotate(0deg); } to { left: calc(100% - 18px); transform: rotate(540deg); } }
+@keyframes search-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .search-loading-ball { left: calc(50% - 9px); } }

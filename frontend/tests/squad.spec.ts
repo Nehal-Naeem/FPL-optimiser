@@ -369,3 +369,40 @@ test('points mode plans weekly XIs, captaincy, cover and explicit minutes', asyn
   await expect(page.getByRole('dialog')).toContainText('Experimental points');
   expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(false);
 });
+
+test('replacement and optimizer searches show a loading animation until results arrive', async ({ page }) => {
+  const hold = (path: string) => {
+    let release!: () => void;
+    const released = new Promise<void>(resolve => { release = resolve; });
+    void page.route(`**/api/${path}`, async route => { await released; await route.continue(); });
+    return release;
+  };
+  await page.goto('/');
+  await page.getByLabel('FPL team ID').fill('123');
+  await page.getByRole('button', { name: 'Import squad' }).click();
+  await expect(page.locator('.player-card')).toHaveCount(15);
+
+  const releaseReplacements = hold('replacements');
+  await page.getByRole('tab', { name: 'Player replacements' }).click();
+  await page.getByRole('button', { name: 'Find replacements' }).click();
+  const searching = page.locator('.search-loading');
+  await expect(searching).toBeVisible();
+  await expect(searching).toHaveAttribute('role', 'status');
+  await expect(searching).toContainText('Finding replacements');
+  await expect(searching.locator('.search-loading-ball')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Finding…' })).toBeDisabled();
+  releaseReplacements();
+  await expect(searching).toHaveCount(0);
+  await expect(page.locator('.replacement-row').first()).toBeVisible();
+
+  const releaseOptimizer = hold('optimize');
+  await page.getByRole('tab', { name: 'Squad optimizer' }).click();
+  await page.getByRole('button', { name: 'Optimize squad', exact: true }).click();
+  await expect(searching).toBeVisible();
+  await expect(searching).toContainText('Optimizing your squad');
+  await expect(page.locator('.optimizer-output .search-loading')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Optimizing…' })).toBeDisabled();
+  releaseOptimizer();
+  await expect(searching).toHaveCount(0);
+  await expect(page.locator('.result-player').first()).toBeVisible();
+});
