@@ -133,3 +133,30 @@ squad found") after the ten-second budget on both the previous revision
 than a regression. After promotion, 100% of traffic routes to
 `fpl-web-00006-rov`; `allUsers` invoker access is unchanged and the previous
 revision remains reachable under tag `points-v2` for rollback.
+
+
+## 2026-12-05 web update: optimizer speed and planner layout
+
+Image `fpl-web:points-v2-103d987`; build `4dc62f1f-5d0e-4349-a78b-e4fb72c08b07`;
+revision `fpl-web-00008-dew`, from clean, pushed commit `103d987`. It adds the
+search loading animation (`4b29d5b`), optimizer dominance filter and CP-SAT
+tuning (`1b34706`), result tabs (`6176742`) and formation pitch (`103d987`).
+
+Staged with no traffic under tag `pitch-103d987`. Health, `/api/players`, team
+import and replacements returned 200, and the served bundle contained the new UI.
+Same requests against the previous revision `fpl-web-00006-rov` and the candidate
+(team 1, publication current at the time):
+
+| Request | Previous revision | Candidate |
+| --- | --- | --- |
+| Ideal | 10.7 s, `FEASIBLE`, tie-breaks incomplete, 285.4 pts | 4.3 s, `OPTIMAL`, complete, 307.5 pts |
+| 1 transfer | 10.2 s, `UNKNOWN`, no squad | 8.2–9.0 s, `OPTIMAL`, complete, 279.5 pts |
+| 2 transfers | 10.4 s, `FEASIBLE`, incomplete | 4.0 s, `OPTIMAL`, complete |
+| 3 transfers | 10.8 s, `FEASIBLE`, incomplete | 3.7 s, `OPTIMAL`, complete |
+
+The one-transfer solve took about 8 s of solver time on the 1-vCPU service
+(about 2 s locally), leaving limited headroom under the ten-second budget,
+especially with concurrent requests. After promotion, 100% of traffic routes to
+`fpl-web-00008-dew`; `allUsers` invoker access is unchanged; a public ideal
+request returned `OPTIMAL` with tie-breaks complete in 3.8 s. Revision
+`fpl-web-00006-rov` remains available for rollback.
