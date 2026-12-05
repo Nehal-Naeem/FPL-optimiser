@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { MinutesOverride, Player, Result } from './types';
 import { PlayerDetails } from './PlayerDetails';
+import { Shirt } from './Shirt';
 
 const money = (n: number) => `£${(n / 10).toFixed(1)}m`;
 const points = (n: number | null | undefined) => n == null ? 'Unavailable' : n.toFixed(1);
@@ -67,26 +68,39 @@ export function WeeklyLineup({ result, active, onSelect }: { result: Result; act
   if (!week) return null;
   const byId = new Map(result.players.map(p => [p.id, p]));
   const projection = (p: Player) => projectionFor(p, week.gameweek);
-  function entry(id: number, role: string) {
+  const rows = [1, 2, 3, 4].map(pos => week.starting_xi.filter(id => byId.get(id)?.position === pos));
+  const formation = rows.slice(1).map(row => row.length).join('-');
+  function slot(id: number, role: string, label?: string) {
     const p = byId.get(id)!;
     const w = projection(p);
-    return <div className="weekly-player" key={id}>
-      <div><PlayerDetails player={p} /><small>{p.club} · {names[p.position]} · {role}</small></div>
-      <span>{points(w?.expected_points)} pts<small>{w?.expected_minutes.toFixed(0)} min{w?.minutes_overridden ? ' · assumed' : ''}</small></span>
+    const armband = id === week.captain ? 'captain' : id === week.vice_captain ? 'vice' : undefined;
+    return <div className="weekly-player lineup-slot" key={id}>
+      <div className="lineup-shirt"><Shirt position={p.position} />
+        {armband && <span className={`armband ${armband}`} aria-hidden="true">{armband === 'captain' ? 'C' : 'VC'}</span>}</div>
+      {label && <span className="lineup-label">{label}</span>}
+      <PlayerDetails player={p} />
+      <small>{p.club} · {names[p.position]}{!label && <span className="sr-only"> · {role}</span>}</small>
+      <span className="lineup-points"><b>{points(w?.expected_points)}</b> pts · {w?.expected_minutes.toFixed(0)}′{w?.minutes_overridden ? ' assumed' : ''}</span>
     </div>;
   }
   const baseline = result.baseline_weekly_plans?.find(w => w.gameweek === week.gameweek);
+  const role = (id: number) => id === week.captain ? 'Captain (C)' : id === week.vice_captain ? 'Vice-captain (VC)' : 'XI';
   return <div className="five-week-plan">
     <div className="week-selector" role="group" aria-label="Planning gameweek">{weeks.map(w => <button className="button secondary" type="button" key={w.gameweek}
       aria-pressed={w.gameweek === week.gameweek} onClick={() => onSelect(w.gameweek)}>GW {w.gameweek}</button>)}</div>
-    <h4>GW {week.gameweek}: starting XI</h4>
+    <div className="lineup-heading"><h4>GW {week.gameweek}: starting XI</h4><span className="formation-label" aria-label={`Formation ${formation}`}>{formation}</span></div>
     <p className="fine-print">{points(week.projected_xi_points)} XI + {points(week.captain_bonus)} captain bonus = {points(week.projected_points)} projected points.
       {baseline && ` Current squad: ${points(baseline.projected_points)}.`}</p>
-    <div className="weekly-xi">{[1,2,3,4].map(pos => <div className="weekly-position" key={pos}>{week.starting_xi.filter(id => byId.get(id)?.position === pos).map(id =>
-      entry(id, id === week.captain ? 'Captain (C)' : id === week.vice_captain ? 'Vice-captain (VC)' : 'XI'))}</div>)}</div>
+    <div className="lineup-pitch weekly-xi">
+      <div className="pitch-center" aria-hidden="true" />
+      {rows.map((row, i) => <div className="lineup-row" key={i} role="group" aria-label={`${names[i + 1]} · ${row.length}`}>{row.map(id => slot(id, role(id)))}</div>)}
+    </div>
     <h4>Bench and cover</h4>
     <p className="fine-print">{money(week.bench_market_value)} on this week's bench. Its projections are excluded from the XI total.</p>
-    {entry(week.bench_goalkeeper,'Backup goalkeeper')}{week.bench_order.map((id,i) => entry(id,`Bench ${i+1}`))}
+    <div className="lineup-bench">
+      {slot(week.bench_goalkeeper, 'Backup goalkeeper', 'GK')}
+      {week.bench_order.map((id, i) => slot(id, `Bench ${i + 1}`, `Bench ${i + 1}`))}
+    </div>
     <p className="fine-print">Reliable cover: {week.covered_single_absences}/11 single-absence scenarios; {week.covered_double_absences}/{week.double_absence_scenarios} double-absence scenarios. {week.coverage_assumption}. These are stress tests, not forecast probabilities.</p>
   </div>;
 }

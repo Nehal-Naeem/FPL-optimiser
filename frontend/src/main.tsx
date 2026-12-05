@@ -6,6 +6,7 @@ import './styles.css';
 import { FixtureStrip } from './FixtureStrip';
 import { PlayerDetails, PlayerDetailsProvider } from './PlayerDetails';
 import { MinutesAssumptions, PlanSummary, RotationTable, WeeklyLineup } from './FiveWeekPlan';
+import { Shirt } from './Shirt';
 
 const positions = ['', 'Goalkeepers', 'Defenders', 'Midfielders', 'Forwards'];
 const shorts = ['', 'GK', 'DEF', 'MID', 'FWD'];
@@ -41,13 +42,6 @@ function ResultTabs({ view, onChange }: { view: ResultView; onChange: (view: Res
   return <div className="content-tabs result-tabs" role="tablist" aria-label="Optimizer result views">{RESULT_VIEWS.map(([id, title]) =>
     <button key={id} type="button" role="tab" id={`result-tab-${id}`} aria-controls={`result-panel-${id}`} aria-selected={view === id}
       tabIndex={view === id ? 0 : -1} className={view === id ? 'selected' : ''} onClick={() => onChange(id)} onKeyDown={onKeyDown}>{title}</button>)}</div>;
-}
-
-function Shirt({ position, muted = false }: { position: number; muted?: boolean }) {
-  return <svg className={`shirt shirt-${position} ${muted ? 'muted' : ''}`} viewBox="0 0 48 48" aria-hidden="true">
-    <path d="M15 7 6 12 2 23l9 4 3-6v21h20V21l3 6 9-4-4-11-9-5c-2 7-16 7-18 0Z" />
-    <path className="shirt-line" d="M19 12v28m10-28v28" /><path className="shirt-neck" d="M17 8c2 7 12 7 14 0" />
-  </svg>;
 }
 
 function Availability({ player }: { player: Player }) {

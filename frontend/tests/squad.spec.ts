@@ -457,3 +457,38 @@ test('optimizer results are split into lineup, rotation and squad tabs', async (
   await expect(lineupTab).toHaveAttribute('aria-selected', 'true');
   expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(false);
 });
+
+test('weekly lineup shows the starting XI on a pitch in its formation with a bench strip', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Build ideal squad' }).click();
+  await page.getByRole('button', { name: 'Optimize squad', exact: true }).click();
+  const lineup = page.getByRole('tabpanel', { name: 'Weekly lineup' });
+  const pitch = lineup.locator('.lineup-pitch');
+  await expect(pitch).toBeVisible();
+  const rows = pitch.locator('.lineup-row');
+  await expect(rows).toHaveCount(4);
+  const counts = await rows.evaluateAll(elements => elements.map(element => element.querySelectorAll('.weekly-player').length));
+  expect(counts[0]).toBe(1);
+  expect(counts.reduce((a, b) => a + b, 0)).toBe(11);
+  await expect(lineup.locator('.formation-label')).toHaveText(`${counts[1]}-${counts[2]}-${counts[3]}`);
+  for (const [index, position] of ['GK', 'DEF', 'MID', 'FWD'].entries()) {
+    await expect(rows.nth(index)).toHaveAttribute('aria-label', new RegExp(`^${position}`));
+  }
+  await expect(pitch.locator('.armband.captain')).toHaveText('C');
+  await expect(pitch.locator('.armband.vice')).toHaveText('VC');
+  const bench = lineup.locator('.lineup-bench .weekly-player');
+  await expect(bench).toHaveCount(4);
+  await expect(bench.first()).toContainText('GK');
+  // Every slot stays inside the pitch, and the page does not scroll sideways.
+  const contained = await pitch.evaluate(element => {
+    const bounds = element.getBoundingClientRect();
+    return [...element.querySelectorAll('.weekly-player')].every(slot => {
+      const box = slot.getBoundingClientRect();
+      return box.left >= bounds.left - 0.5 && box.right <= bounds.right + 0.5;
+    });
+  });
+  expect(contained).toBe(true);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(false);
+  await pitch.locator('.player-name').first().click();
+  await expect(page.getByRole('dialog')).toContainText('Experimental points');
+});
