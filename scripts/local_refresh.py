@@ -5,6 +5,7 @@ Run from the project root in the prepared Python 3.12 dbt environment.
 """
 import json
 import argparse
+from importlib import metadata
 import logging
 import os
 from pathlib import Path
@@ -24,6 +25,34 @@ except ImportError:
     from pipeline import Pipeline
 
 ROOT = Path(__file__).resolve().parents[1]
+DBT_REQUIREMENTS = ROOT / "deploy" / "dbt-build" / "requirements.txt"
+
+
+def pinned_dbt_core():
+    for line in DBT_REQUIREMENTS.read_text().splitlines():
+        if line.strip().lower().startswith("dbt-core=="):
+            return line.split("==", 1)[1].strip()
+    raise ValueError(f"No dbt-core pin in {DBT_REQUIREMENTS}")
+
+
+def installed_dbt_core():
+    try:
+        return metadata.version("dbt-core")
+    except metadata.PackageNotFoundError:
+        return None
+
+
+def check_dbt(installed=None, bin_dir=None):
+    """Refuse to start unless this interpreter's dbt matches the production pin."""
+    pinned = pinned_dbt_core()
+    bin_dir = Path(bin_dir) if bin_dir else Path(sys.executable).parent
+    if not (bin_dir / "dbt").exists():
+        raise SystemExit(f"No dbt executable beside {bin_dir}; run from the prepared dbt environment "
+                         f"with dbt-core=={pinned} (see deploy/dbt-build/requirements.txt).")
+    if installed != pinned:
+        raise SystemExit(f"Found dbt-core {installed or 'not installed'}; local refresh requires "
+                         f"dbt-core=={pinned} to match production. Install deploy/dbt-build/requirements.txt "
+                         "in a Python 3.12 environment and run this script with that interpreter.")
 
 
 def configure(resume=None):
@@ -65,6 +94,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--resume", help="Resume publication for a failed local run after all its jobs are terminal")
     args = parser.parse_args()
+    check_dbt(installed_dbt_core())
     output = configure(args.resume)
     logging.basicConfig(level=logging.INFO, handlers=[logging.StreamHandler(), logging.FileHandler(output / "refresh.log")])
     pipeline = Pipeline(bigquery.Client(project=os.environ["GOOGLE_CLOUD_PROJECT"]))

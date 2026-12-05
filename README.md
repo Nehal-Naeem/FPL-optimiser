@@ -290,17 +290,24 @@ anything. If the development snapshot is absent or stale, run the refresh below
 first. For Vite development and configuration details, see the
 [frontend/local guide](deploy/frontend/README.md).
 
-To refresh real development data, activate a **separate Python 3.12 dbt
-environment**, then run:
+To refresh real development data, create a **separate Python 3.12 dbt
+environment** with the production dbt pins, then run the wrapper with that
+environment's interpreter:
 
 ```sh
-python -m pip install -r deploy/dbt-build/requirements.txt -r tests/dbt/requirements.txt
-dbt deps --project-dir dbt/fpl_optimizer --profiles-dir deploy/dbt-build
-python scripts/local_refresh.py
+python3.12 -m venv .venv-dbt
+.venv-dbt/bin/python -m pip install -r deploy/dbt-build/requirements.txt -r tests/dbt/requirements.txt
+.venv-dbt/bin/dbt deps --project-dir dbt/fpl_optimizer --profiles-dir deploy/dbt-build
+.venv-dbt/bin/python scripts/local_refresh.py
 ```
 
 The refresh wrapper requires three distinct `_localtest` datasets and runs
-ingestion, dbt checks and publication. Use explicit environments/profiles for
+ingestion, dbt checks and publication. It calls the `dbt` beside the running
+interpreter and refuses to start, before taking the lock, unless that
+environment's `dbt-core` matches the pin in `deploy/dbt-build/requirements.txt`.
+Other dbt builds, such as the dbt Fusion 2.0 alpha, generate unit-test SQL that
+BigQuery rejects. If a build fails after ingestion, resume the same run with
+`--resume RUN_UUID` (see the [frontend/local guide](deploy/frontend/README.md)). Use explicit environments/profiles for
 manual dbt commands; do not assume a target named `dev` writes to development.
 
 `main.py`, `fixtures.py`, notebooks and `scripts/experimental/` provide a separate
@@ -312,7 +319,7 @@ refreshes do not update `data/fpl.duckdb`.
 ```sh
 .venv-web/bin/python -m pytest backend/tests -q
 # From the separate dbt environment described above:
-python -m pytest tests/ingestion tests/dbt -q
+.venv-dbt/bin/python -m pytest tests/ingestion tests/dbt -q
 npm --prefix frontend run build
 npm --prefix frontend test
 ```

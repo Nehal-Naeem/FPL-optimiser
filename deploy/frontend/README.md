@@ -88,10 +88,11 @@ private-first deployment remains the default when no preview tag is supplied.
 
 ## Run with real history locally, without changing scheduled production
 
-A prepared Python 3.12 dbt environment can run:
+A prepared Python 3.12 dbt environment (`.venv-dbt`, created as in the
+[root README](../../README.md#run-locally)) can run:
 
 ```sh
-python scripts/local_refresh.py
+.venv-dbt/bin/python scripts/local_refresh.py
 cd frontend
 npm run build
 cd ..
@@ -121,7 +122,7 @@ If a local dbt build fails after ingestion, fix the reported SQL/test failure an
 resume that same isolated run without fetching histories again:
 
 ```sh
-python scripts/local_refresh.py --resume RUN_UUID
+.venv-dbt/bin/python scripts/local_refresh.py --resume RUN_UUID
 ```
 
 Resume verifies global ownership, checks there are no pending/running BigQuery

@@ -5,9 +5,11 @@ __pycache__/
 .ipynb_checkpoints/
 .pytest_cache/
 .venv-web/
+.venv-dbt/
 frontend/node_modules/
 frontend/dist/
 frontend/test-results/
 frontend/playwright-report/
 frontend/*.tsbuildinfo
 logs/local-refresh/
+deploy/dbt-build/.user.yml
